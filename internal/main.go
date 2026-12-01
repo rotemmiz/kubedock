@@ -102,6 +102,7 @@ func getBackend(cfg *rest.Config, cli kubernetes.Interface) (backend.Backend, er
 	maxpacms := viper.GetInt("pre-archive-max-configmaps")
 	waitklt := viper.GetBool("kubernetes.wait-kubelet-ready")
 	revprox := viper.GetBool("reverse-proxy") && !viper.GetBool("port-forward")
+	revproxwait := viper.GetDuration("reverse-proxy-connect-timeout")
 
 	optlog := ""
 	imgps := []string{}
@@ -137,6 +138,8 @@ func getBackend(cfg *rest.Config, cli kubernetes.Interface) (backend.Backend, er
 		MaxPreArchiveConfigMaps: maxpacms,
 		WaitKubeletReady:        waitklt,
 		ReverseProxy:            revprox,
+
+		ReverseProxyConnectTimeout: revproxwait,
 	})
 }
 

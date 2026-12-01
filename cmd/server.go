@@ -63,6 +63,7 @@ func init() {
 	serverCmd.PersistentFlags().BoolP("prune-start", "P", false, "Prune all existing kubedock resources before starting")
 	serverCmd.PersistentFlags().Bool("port-forward", false, "Open port-forwards for all services")
 	serverCmd.PersistentFlags().Bool("reverse-proxy", false, "Reverse proxy all services via 0.0.0.0 on the kubedock host as well")
+	serverCmd.PersistentFlags().Duration("reverse-proxy-connect-timeout", 5*time.Second, "Max time a container start waits for its reverse-proxied ports to accept connections (0 listens at once and holds early connections)")
 	serverCmd.PersistentFlags().Bool("pre-archive", false, "Enable support for copying single files to containers without starting them")
 	serverCmd.PersistentFlags().Int("pre-archive-max-configmaps", 10, "Maximum number of configmaps --pre-archive creates per container, one per file (0 disables the limit)")
 	serverCmd.PersistentFlags().Bool("disable-services", false, "Disable service creation (requires a network solution such as kubedock-dns)")
@@ -102,6 +103,7 @@ func init() {
 	viper.BindPFlag("prune-start", serverCmd.PersistentFlags().Lookup("prune-start"))
 	viper.BindPFlag("port-forward", serverCmd.PersistentFlags().Lookup("port-forward"))
 	viper.BindPFlag("reverse-proxy", serverCmd.PersistentFlags().Lookup("reverse-proxy"))
+	viper.BindPFlag("reverse-proxy-connect-timeout", serverCmd.PersistentFlags().Lookup("reverse-proxy-connect-timeout"))
 	viper.BindPFlag("pre-archive", serverCmd.PersistentFlags().Lookup("pre-archive"))
 	viper.BindPFlag("pre-archive-max-configmaps", serverCmd.PersistentFlags().Lookup("pre-archive-max-configmaps"))
 	viper.BindPFlag("disable-services", serverCmd.PersistentFlags().Lookup("disable-services"))
@@ -141,6 +143,7 @@ func init() {
 	viper.BindEnv("server.poll-burst", "POLL_BURST")
 	viper.BindEnv("pre-archive-max-configmaps", "PRE_ARCHIVE_MAX_CONFIGMAPS")
 	viper.BindEnv("kubernetes.wait-kubelet-ready", "WAIT_KUBELET_READY")
+	viper.BindEnv("reverse-proxy-connect-timeout", "REVERSE_PROXY_CONNECT_TIMEOUT")
 
 	serverCmd.PersistentFlags().Lookup("tls-enable").Hidden = true
 	serverCmd.PersistentFlags().Lookup("tls-key-file").Hidden = true

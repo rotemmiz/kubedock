@@ -9,8 +9,7 @@ import (
 	"k8s.io/klog"
 )
 
-const retryRate = 5             // number of tries per second for retry scenarios
-const initialConnectTimeOut = 5 // number of seconds to try to wait before actually listening
+const retryRate = 5 // number of tries per second for retry scenarios
 
 // Request is the structure used as argument for Proxy
 type Request struct {
@@ -28,6 +27,11 @@ type Request struct {
 	// Listener is an optional listener that is already bound to LocalPort. When
 	// set, the proxy uses it instead of binding LocalPort itself.
 	Listener net.Listener
+	// InitialWait is the maximum time Proxy blocks until the remote accepts
+	// connections, before it starts proxying. When 0, Proxy returns at once
+	// and connections that arrive before the remote accepts are held until
+	// it does (up to MaxRetry seconds).
+	InitialWait time.Duration
 }
 
 // Proxy will open a reverse tcp proxy, listening to the provided
@@ -42,7 +46,9 @@ func Proxy(req Request) error {
 	// this is a workaround to make sure that healthchecks based on log output, rather than
 	// end-to-end connectivity, have a bit more slack setting up this connectivity; this
 	// fixes liquibase read-timeouts whe using quarkus + postgres + liquibase.
-	waitUntilRemoteAcceptsConnection(remote, initialConnectTimeOut)
+	if req.InitialWait > 0 {
+		waitUntilRemoteAcceptsConnection(remote, req.InitialWait)
+	}
 
 	listener := req.Listener
 	if listener == nil {
@@ -62,14 +68,6 @@ func Proxy(req Request) error {
 	}()
 
 	go func() {
-		for try := 0; try < req.MaxRetry*retryRate && !done; try++ {
-			if remoteAcceptsConnection(remote) {
-				klog.V(3).Infof("proxying from 127.0.0.1:%s -> %s", local, remote)
-				break
-			} else {
-				time.Sleep(time.Second / retryRate)
-			}
-		}
 		for !done {
 			conn, err := listener.Accept()
 			klog.V(3).Infof("accepted connection for %s to %s", local, remote)
@@ -88,8 +86,8 @@ func Proxy(req Request) error {
 }
 
 // handleConnection will proxy a single connection towards the given endpoint. If the initial
-// connection fails, it will retry with a maximum of 30 tries (equal to 30 seconds). It will
-// close the given connection when returned.
+// connection fails, it will keep retrying for a maximum of maxRetry seconds. It will close
+// the given connection when returned.
 func handleConnection(conn net.Conn, local, remote string, maxRetry int) {
 	var err error
 	var conn2 net.Conn
@@ -103,7 +101,8 @@ func handleConnection(conn net.Conn, local, remote string, maxRetry int) {
 			conn.Close()
 			return
 		}
-		klog.Warningf("error dialing %s: %s (attempt: %d)", remote, err, try)
+		klog.V(3).Infof("error dialing %s: %s (attempt: %d)", remote, err, try)
+		time.Sleep(time.Second / retryRate)
 	}
 	klog.Errorf("error dialing %s: max retry attempts reached", remote)
 	conn.Close()
@@ -111,8 +110,8 @@ func handleConnection(conn net.Conn, local, remote string, maxRetry int) {
 
 // waitUntilAcceptConnection will wait until the given remote is accepting connections,
 // if given timeout seconds is passed, it will return a timeout error.
-func waitUntilRemoteAcceptsConnection(remote string, timeout int) error {
-	for try := 0; try < timeout*retryRate; try++ {
+func waitUntilRemoteAcceptsConnection(remote string, timeout time.Duration) error {
+	for try := 0; try < int(timeout.Seconds()*retryRate); try++ {
 		if !remoteAcceptsConnection(remote) {
 			time.Sleep(time.Second / retryRate)
 			continue

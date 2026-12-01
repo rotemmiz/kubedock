@@ -262,12 +262,13 @@ func (in *instance) reverseProxy(tainr *types.Container, ports map[int]int) {
 			stop := make(chan struct{}, 1)
 			tainr.AddStopChannel(stop)
 			err := reverseproxy.Proxy(reverseproxy.Request{
-				LocalPort:  src,
-				RemotePort: dst,
-				RemoteIP:   tainr.HostIP,
-				StopCh:     stop,
-				MaxRetry:   30,
-				Listener:   in.takeListener(src),
+				LocalPort:   src,
+				RemotePort:  dst,
+				RemoteIP:    tainr.HostIP,
+				StopCh:      stop,
+				MaxRetry:    30,
+				Listener:    in.takeListener(src),
+				InitialWait: in.proxyWait,
 			})
 			if err != nil {
 				klog.Errorf("error setting up reverse-proxy for %d to %d: %s", src, dst, err)

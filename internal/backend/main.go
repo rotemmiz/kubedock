@@ -56,6 +56,7 @@ type instance struct {
 	maxPreArchiveCMs  int
 	waitKubelet       bool
 	holdPorts         bool
+	proxyWait         time.Duration
 	listeners         map[int]net.Listener
 	listenersMu       sync.Mutex
 }
@@ -106,6 +107,12 @@ type Config struct {
 	// its reverse proxies take them over, so they can't be claimed by
 	// anything else in the meantime.
 	ReverseProxy bool
+
+	// ReverseProxyConnectTimeout is the maximum time starting a container
+	// waits for its reverse-proxied ports to accept connections. When 0,
+	// the reverse proxies listen at once and hold early connections until
+	// the container accepts them.
+	ReverseProxyConnectTimeout time.Duration
 }
 
 // New will return a Backend instance.
@@ -135,5 +142,6 @@ func New(cfg Config) (Backend, error) {
 		maxPreArchiveCMs:  cfg.MaxPreArchiveConfigMaps,
 		waitKubelet:       cfg.WaitKubeletReady,
 		holdPorts:         cfg.ReverseProxy,
+		proxyWait:         cfg.ReverseProxyConnectTimeout,
 	}, nil
 }
